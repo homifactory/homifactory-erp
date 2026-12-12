@@ -252,6 +252,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 
 async function afterLogin(user){
   const email=(user.email||'').toLowerCase();
+  window._myEmail=email;
   if(!email.endsWith('@homifactory.com')){
     await sb.auth.signOut();showLogin();
     $('lmsg').textContent='호미팩토리 계정(@homifactory.com)만 로그인할 수 있습니다.';return;
@@ -289,6 +290,7 @@ function navItems(){
   const b=[['home','홈'],['todo','TO DO LIST'],['cal','캘린더'],['archive','자료실'],['contacts','주소록'],['leave','휴가'],['approval','전자결재'],['mail','메일'],['mypage','마이페이지']];
   if(canFin())b.splice(9,0,['settlement','정산']);
   if(me.is_admin){b.push(['hr','인사']);b.push(['team','팀 관리']);}
+  if((window._myEmail||'')==='hosung@homifactory.com')b.splice(1,0,['ai','AI 운영']);
   return b;
 }
 function renderNav(){
@@ -299,7 +301,7 @@ function renderNav(){
     let bd='';if(k==='approval'&&pendCounts.doc)bd=`<span class="badge">${pendCounts.doc}</span>`;if(k==='team'&&pendCounts.leave)bd=`<span class="badge">${pendCounts.leave}</span>`;
     return `<button class="${tab===k?'on':''}" onclick="go('${k}')"><span>${l}</span>${bd}</button>`;}).join('');
 }
-const TITLES={home:'홈',todo:'TO DO LIST',cal:'캘린더',meet:'회의록',archive:'자료실',drive:'드라이브',contacts:'주소록',leave:'휴가',approval:'전자결재',settlement:'정산',indo:'🇮🇩 인도네시아',mail:'메일',mypage:'마이페이지',hr:'인사',team:'팀 관리'};
+const TITLES={home:'홈',ai:'AI 운영',todo:'TO DO LIST',cal:'캘린더',meet:'회의록',archive:'자료실',drive:'드라이브',contacts:'주소록',leave:'휴가',approval:'전자결재',settlement:'정산',indo:'🇮🇩 인도네시아',mail:'메일',mypage:'마이페이지',hr:'인사',team:'팀 관리'};
 function toggleSide(){var sd=document.querySelector('.side');var o=document.getElementById('sideov');if(!sd)return;var open=sd.classList.toggle('open');if(o)o.classList.toggle('show',open);}
 function closeSide(){var sd=document.querySelector('.side');var o=document.getElementById('sideov');if(sd)sd.classList.remove('open');if(o)o.classList.remove('show');}
 function go(t){tab=t;closeSide();render();$('view').scrollTop=0;}
@@ -672,7 +674,76 @@ async function gdDelete(id){
   if(!r.ok){toast('삭제 실패(권한 확인)');return;}
   toast('휴지통으로 이동');render();
 }
-const VIEWS={home:viewHome,todo:viewTodo,cal:viewCal,meet:viewMeet,archive:viewArchive,drive:viewDrive,contacts:viewContacts,leave:viewLeave,approval:viewApproval,settlement:viewSettlement,indo:viewIndo,mail:viewMail,mypage:viewMyPage,hr:viewHR,team:viewTeam}
+const AI_STAFF=[
+ ['lead_sec','AI 비서 1·개인비서 팀장','개인비서','매일 07:43·20:43'],
+ ['stock','주식·코인 거래량 스캐너','개인비서','매일 08:20'],
+ ['kakao_digest','카카오톡 다이제스트','개인비서','매일'],
+ ['lead_admin','AI 팀장 4·경영지원팀','경영지원','매일 11:13'],
+ ['money','자금 체크','경영지원','매일 09:52'],
+ ['radar','SNP 통합 레이더','경영지원','매일 08:37'],
+ ['insta','인스타 관리','경영지원','월·목 14:37'],
+ ['lead','AI 팀장 1·시딩 마케팅팀','시딩마케팅','상시'],
+ ['sales','시딩 영업','시딩마케팅','매일'],
+ ['digging','디깅 심사','시딩마케팅','매시 13분'],
+ ['digging_vidiq','디깅 후보 수집·vidIQ','시딩마케팅','매일 07:23'],
+ ['dm_sender','DM 발송','시딩마케팅','상시'],
+ ['dm_reply','DM 응대','시딩마케팅','상시 :01·:30'],
+ ['tt_outreach','틱톡 섭외','시딩마케팅','매일'],
+ ['sy_digging','성용 디깅','시딩마케팅','매일 07:23'],
+ ['sy_reply','성용 응대','시딩마케팅','상시'],
+ ['lead_ent','AI 팀장 2·엔터마케팅팀','엔터마케팅','매일 11:43'],
+ ['lead_tiktok','AI 팀장 3·틱톡라이브팀','틱톡라이브','매일 15:43·21:43'],
+ ['tiktok_kr','틱톡 라이브 KR','틱톡라이브','매일 13:05'],
+ ['tiktok_id','틱톡 라이브 ID(인니)','틱톡라이브','매일 14:05'],
+ ['live_watch','라이브 모니터링','틱톡라이브','목 17:55'],
+ ['trend','트렌드 리포트','틱톡라이브','월·목 11:23']
+];
+const AI_DEPTS=['개인비서','경영지원','시딩마케팅','엔터마케팅','틱톡라이브'];
+function aiKstDate(iso){try{return new Date(iso).toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});}catch(e){return '';}}
+function aiKstTime(iso){try{return new Date(iso).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour12:false,hour:'2-digit',minute:'2-digit'});}catch(e){return '';}}
+function aiRel(iso){if(!iso)return '';var ms=Date.now()-new Date(iso).getTime();if(ms<0)ms=0;var m=Math.floor(ms/60000);if(m<1)return '방금';if(m<60)return m+'분 전';var h=Math.floor(m/60);if(h<24)return h+'시간 전';var d=Math.floor(h/24);return d+'일 전';}
+function aiBadge(st){var map={'성공':['#16A06B','#E7F6EF'],'부분':['#B9770E','#FEF3DC'],'실패':['#D64545','#FCE8E8'],'진행중':['#5B6B00','#EEFFB0']};var c=map[st]||['#6B7280','#EEF1F6'];return '<span style="display:inline-block;font-size:12px;font-weight:800;color:'+c[0]+';background:'+c[1]+';border-radius:999px;padding:3px 10px">'+esc(st)+'</span>';}
+async function viewAiOps(){
+  if((window._myEmail||'')!=='hosung@homifactory.com')return '<div class="card"><div class="empty">접근 권한이 없습니다</div></div>';
+  var runsRes=await sb.from('v_dash_staff_runs').select('staff_id,status,started_at,finished_at');
+  if(runsRes.error)return '<div class="card"><div class="empty">AI 운영 데이터를 불러오지 못했습니다: '+esc(runsRes.error.message)+'</div></div>';
+  var projRes=await sb.from('v_dash_projects').select('name,code,status,category,start_date,end_date').eq('status','진행중').neq('code','OVERHEAD');
+  var runs=runsRes.data||[];var projs=(projRes&&projRes.data)||[];
+  var today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+  var byStaff={};runs.forEach(function(r){(byStaff[r.staff_id]=byStaff[r.staff_id]||[]).push(r);});
+  Object.keys(byStaff).forEach(function(k){byStaff[k].sort(function(a,b){return (b.started_at||'').localeCompare(a.started_at||'');});});
+  function info(sid){var rs=byStaff[sid]||[];var last=rs[0]||null;var todayRs=rs.filter(function(r){return aiKstDate(r.started_at)===today;});var todayStatus=todayRs.length?todayRs[0].status:null;var success7=rs.filter(function(r){return r.status==='성공';}).length;return {rs:rs,last:last,todayStatus:todayStatus,n7:rs.length,success7:success7,hasRun:rs.length>0};}
+  var workedToday=0,sSucc=0,sPart=0,sFail=0;
+  AI_STAFF.forEach(function(s){var i=info(s[0]);if(i.todayStatus){workedToday++;if(i.todayStatus==='성공')sSucc++;else if(i.todayStatus==='부분')sPart++;else if(i.todayStatus==='실패')sFail++;}});
+  var chip=function(label,val,color){return '<div style="flex:1;min-width:116px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px"><div style="font-size:12px;color:var(--muted);font-weight:600;margin-bottom:5px">'+label+'</div><div style="font-size:24px;font-weight:800;color:'+(color||'var(--ink)')+';line-height:1">'+val+'</div></div>';};
+  var chips='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">'+
+    '<div style="flex:1;min-width:116px;background:#12161E;border:2px solid #C8FF00;border-radius:14px;padding:13px 15px"><div style="font-size:12px;color:#C8FF00;font-weight:700;margin-bottom:5px">오늘 근무 직원</div><div style="font-size:24px;font-weight:800;color:#fff;line-height:1">'+workedToday+'명</div></div>'+
+    chip('오늘 성공',sSucc+'명','#16A06B')+chip('오늘 부분',sPart+'명','#B9770E')+chip('오늘 실패',sFail+'명','#D64545')+chip('진행 중 프로젝트',projs.length+'개','var(--blue)')+'</div>';
+  var deptHtml=AI_DEPTS.map(function(dep){
+    var members=AI_STAFF.filter(function(s){return s[2]===dep;});
+    var rows=members.map(function(s){
+      var i=info(s[0]);var statusCell;
+      if(!i.hasRun)statusCell='<span style="font-size:12px;color:var(--muted)">기록 없음</span>';
+      else if(!i.todayStatus)statusCell='<span style="font-size:12px;color:#B9770E;font-weight:700">오늘 미실행</span>';
+      else statusCell=aiBadge(i.todayStatus);
+      var lastCell=i.last?('<span style="font-size:12px;color:var(--ink);font-weight:600">'+aiKstTime(i.last.started_at)+'</span> <span style="font-size:11px;color:var(--muted)">'+aiRel(i.last.started_at)+'</span>'):'<span style="font-size:12px;color:var(--muted)">—</span>';
+      var statCell=i.hasRun?('<span style="font-size:12px;color:var(--muted)">7일 '+i.n7+'회 · 성공 '+i.success7+'</span>'):'';
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line)">'+
+        '<div style="flex:1.5;min-width:0"><div style="font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(s[1])+'</div><div style="font-size:11px;color:var(--muted)">'+esc(s[3])+'</div></div>'+
+        '<div style="flex:0 0 auto;width:76px;text-align:center">'+statusCell+'</div>'+
+        '<div style="flex:1;text-align:right;white-space:nowrap">'+lastCell+'</div>'+
+        '<div style="flex:0 0 auto;width:128px;text-align:right">'+statCell+'</div></div>';
+    }).join('');
+    return '<div class="card" style="margin-bottom:12px;padding:12px 16px"><div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px"><span style="width:9px;height:9px;border-radius:3px;background:#C8FF00;display:inline-block"></span>'+esc(dep)+' <span style="color:var(--muted);font-weight:600;font-size:12px">'+members.length+'명</span></div>'+rows+'</div>';
+  }).join('');
+  var projHtml=projs.length?('<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">'+projs.map(function(p){return '<div class="card" style="padding:12px 14px"><div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:6px;line-height:1.3">'+esc(p.name)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span style="font-size:11px;font-weight:700;color:#5B6B00;background:#EEFFB0;border-radius:6px;padding:2px 8px">'+esc(p.category||'기타')+'</span><span style="font-size:11px;color:var(--muted);background:var(--soft);border-radius:6px;padding:2px 8px">'+esc(p.code)+'</span></div></div>';}).join('')+'</div>'):'<div class="card"><div class="empty">진행 중 프로젝트가 없습니다</div></div>';
+  if(!window._aiInt){window._aiInt=setInterval(function(){if(tab==='ai'){render(true);}else{clearInterval(window._aiInt);window._aiInt=null;}},30000);}
+  return '<div style="max-width:1100px;margin:0 auto">'+chips+
+    '<h2 class="sec" style="margin:0 0 10px">AI 직원 근무 현황</h2>'+deptHtml+
+    '<h2 class="sec" style="margin:22px 0 10px">진행 중 프로젝트 <span style="color:var(--blue)">'+projs.length+'</span></h2>'+projHtml+
+    '<div class="meta" style="margin-top:14px;font-size:12px">⟳ 30초마다 자동 갱신 · 기준시각 Asia/Seoul · 접근: hosung@homifactory.com 전용</div></div>';
+}
+const VIEWS={home:viewHome,ai:viewAiOps,todo:viewTodo,cal:viewCal,meet:viewMeet,archive:viewArchive,drive:viewDrive,contacts:viewContacts,leave:viewLeave,approval:viewApproval,settlement:viewSettlement,indo:viewIndo,mail:viewMail,mypage:viewMyPage,hr:viewHR,team:viewTeam}
 
 /* ---------- 인도네시아 지사 페이지 ---------- */
 function canIndo(){return !!(me&&(me.is_admin||(me.dept&&me.dept.indexOf('경영')>-1)||me.indo_member));}
@@ -729,6 +800,7 @@ async function indoLinkDel(id){await sb.from('indo_links').delete().eq('id',id);
 async function indoMemberToggle(id,on){const {error}=await sb.from('employees').update({indo_member:on}).eq('id',id);toast(error?'저장 실패: '+error.message:'담당자 설정 저장됨');}
 ;
 async function render(keep){
+  if(tab==='ai'&&(window._myEmail||'')!=='hosung@homifactory.com')tab='home';
   if(workspace==='id'&&me&&!canIndo())workspace='kr';
   var _sc=document.querySelector('.scroll');var _sy=(keep&&_sc)?_sc.scrollTop:0;
   renderNav();$('title').textContent=TITLES[tab]||'';
