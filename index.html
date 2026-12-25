@@ -176,7 +176,8 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 const SCOPED_WS=new Set(['todos','events','documents','meetings','projects','expenses','contacts','archives','drive_folders','drive_files','settle_cards']);
 (function(){const _from=sb.from.bind(sb);sb.from=function(table){const qb=_from(table);if(!SCOPED_WS.has(table))return qb;const ws=(typeof workspace!=='undefined'&&workspace)?workspace:'kr';const _sel=qb.select.bind(qb),_ins=qb.insert.bind(qb),_ups=qb.upsert.bind(qb),_upd=qb.update.bind(qb),_del=qb.delete.bind(qb);const ww=r=>Object.assign({ws:ws},r);qb.select=(...a)=>_sel(...a).eq('ws',ws);qb.insert=(rows,opts)=>_ins(Array.isArray(rows)?rows.map(ww):ww(rows),opts);qb.upsert=(rows,opts)=>_ups(Array.isArray(rows)?rows.map(ww):ww(rows),opts);qb.update=(vals,opts)=>_upd(vals,opts).eq('ws',ws);qb.delete=(opts)=>_del(opts).eq('ws',ws);return qb;};})();
 const $=id=>document.getElementById(id);
-const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>{u=String(u==null?'':u).trim();return /^(https?:\/\/|mailto:|tel:)/i.test(u)?u:'';};
 
 /* ---------- Indonesia workspace English overlay ---------- */
 const I18N_ID={
@@ -791,7 +792,7 @@ async function viewIndo(){
   const stOpt=(cur)=>['접촉','협의중','계약','보류','종료'].map(o=>`<option ${cur===o?'selected':''}>${o}</option>`).join('');
   const creRows=cres.map(c=>`<div class="row"><div style="flex:1;min-width:0"><div class="ttl">${esc(c.name||'')} ${c.platform?`<span class="tdtag">${esc(c.platform)}</span>`:''}</div><div class="meta">${c.handle?esc(c.handle)+' · ':''}${c.contact?esc(c.contact)+' · ':''}${esc(c.note||'')}</div></div><select onchange="indoCreSave('${c.id}','status',this.value)" style="border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px">${stOpt(c.status)}</select><button class="xmini" onclick="indoCreDel('${c.id}')">×</button></div>`).join('')||'<div class="empty">등록된 크리에이터/파트너가 없습니다</div>';
   const creBlock=`<div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><input id="indo-cre-name" placeholder="이름" style="${_inp}"><input id="indo-cre-plat" placeholder="플랫폼" style="width:90px;${_inp}"><input id="indo-cre-handle" placeholder="핸들/링크" style="${_inp}"><input id="indo-cre-contact" placeholder="연락처" style="${_inp}"><input id="indo-cre-note" placeholder="메모" style="flex:1;min-width:120px;${_inp}"><button class="submit" style="width:auto;padding:8px 18px" onclick="indoCreAdd()">추가</button></div>${creRows}</div>`;
-  const linkRows=links.map(l=>`<div class="row"><div style="flex:1;min-width:0"><div class="ttl">${l.url?`<a href="${esc(l.url)}" target="_blank" style="color:var(--blue);text-decoration:none">${esc(l.title||l.url)}</a>`:esc(l.title||'')} ${l.category?`<span class="tdtag">${esc(l.category)}</span>`:''}</div>${l.note?`<div class="meta">${esc(l.note)}</div>`:''}</div><button class="xmini" onclick="indoLinkDel('${l.id}')">×</button></div>`).join('')||'<div class="empty">등록된 자료·링크가 없습니다</div>';
+  const linkRows=links.map(l=>`<div class="row"><div style="flex:1;min-width:0"><div class="ttl">${safeUrl(l.url)?`<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:none">${esc(l.title||l.url)}</a>`:esc(l.title||l.url||'')} ${l.category?`<span class="tdtag">${esc(l.category)}</span>`:''}</div>${l.note?`<div class="meta">${esc(l.note)}</div>`:''}</div><button class="xmini" onclick="indoLinkDel('${l.id}')">×</button></div>`).join('')||'<div class="empty">등록된 자료·링크가 없습니다</div>';
   const linkBlock=`<div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><input id="indo-lk-title" placeholder="제목" style="${_inp}"><input id="indo-lk-url" placeholder="URL" style="flex:1;min-width:160px;${_inp}"><input id="indo-lk-cat" placeholder="분류" style="width:110px;${_inp}"><button class="submit" style="width:auto;padding:8px 18px" onclick="indoLinkAdd()">추가</button></div>${linkRows}</div>`;
   let memberBlock='';
   if(me.is_admin){
@@ -1436,9 +1437,11 @@ function startEvEdit(id){evEdit=id;render();}
 async function saveEvEdit(){const t=$('ev-title').value.trim();if(!t){toast('제목을 입력하세요');return;}const s=$('ev-date').value;const en=$('ev-end')?$('ev-end').value:'';const pd=[...document.querySelectorAll('.ev-pdept:checked')].map(c=>c.value);const pp=[...document.querySelectorAll('.ev-pperson:checked')].map(c=>c.value);const {error}=await sb.from('events').update({title:t,event_date:s,end_date:(en&&en>s)?en:null,event_type:$('ev-type').value,event_time:$('ev-time')?$('ev-time').value:null,part_depts:pd.length?pd:null,part_people:pp.length?pp:null,is_private:($('ev-private')&&$('ev-private').checked)||false}).eq('id',evEdit);if(error){toast('수정 실패: '+error.message);return;}evEdit=null;toast('일정이 수정되었습니다');render();}
 const GCAL='https://www.googleapis.com/calendar/v3/calendars/primary/events';
 window.gToken=window.gToken||null;
-function _gtokSave(tok){if(!tok)return;window.gToken=tok;try{localStorage.setItem('homi_gtok',JSON.stringify({t:tok,e:Date.now()+55*60*1000}));}catch(_){}}
-function _gtokLoad(){try{var x=JSON.parse(localStorage.getItem('homi_gtok')||'null');if(x&&x.t&&x.e>Date.now()){window.gToken=x.t;return true;}}catch(_){}return false;}
-function _gtokClear(){window.gToken=null;try{localStorage.removeItem('homi_gtok');}catch(_){}}
+/* 보안: 구글 토큰은 메모리에만 보관(localStorage 저장 안 함 → XSS 토큰 탈취 차단). 새로고침 시 GIS 무음 재발급 */
+try{localStorage.removeItem('homi_gtok');}catch(_){}
+function _gtokSave(tok){if(!tok)return;window.gToken=tok;window._gtokExp=Date.now()+55*60*1000;}
+function _gtokLoad(){return !!(window.gToken&&window._gtokExp&&window._gtokExp>Date.now());}
+function _gtokClear(){window.gToken=null;window._gtokExp=0;}
 function gcalHeaders(){return {'Authorization':'Bearer '+window.gToken,'Content-Type':'application/json'};}
 var GAPI_CLIENT_ID='136078675477-67buksfg5v04e963ajrbor0d8uisalii.apps.googleusercontent.com';
 var GAPI_SCOPES='https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.labels https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/gmail.send';
