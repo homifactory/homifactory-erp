@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://accounts.google.com; frame-src 'self' https://accounts.google.com https://content.googleapis.com; object-src 'none'; base-uri 'self'">
 <title>호미팩토리 ERP</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1B2740">
@@ -810,16 +811,16 @@ async function viewIndo(){
 }
 async function indoKpiAdd(){await sb.from('indo_kpis').insert({label:'',value:'',sort:Date.now()%100000});render();}
 async function indoKpiSave(id,f,v){await sb.from('indo_kpis').update({[f]:v}).eq('id',id);}
-async function indoKpiDel(id){await sb.from('indo_kpis').delete().eq('id',id);render();}
+async function indoKpiDel(id){if(!confirm('삭제할까요?'))return;await sb.from('indo_kpis').delete().eq('id',id);render();}
 async function indoMemoSave(){const b=$('indo-memo').value;const {error}=await sb.from('indo_memo').upsert({id:1,body:b,updated_at:new Date().toISOString()});toast(error?'저장 실패: '+error.message:'메모 저장됨');}
 async function indoTodoAdd(){const c=$('indo-td').value.trim();if(!c)return;const d=$('indo-td-due').value||null;await sb.from('indo_todos').insert({content:c,due_date:d});render();}
 async function indoTodoToggle(id,done){await sb.from('indo_todos').update({done:!done,done_date:!done?todayStr():null}).eq('id',id);render();}
-async function indoTodoDel(id){await sb.from('indo_todos').delete().eq('id',id);render();}
+async function indoTodoDel(id){if(!confirm('삭제할까요?'))return;await sb.from('indo_todos').delete().eq('id',id);render();}
 async function indoCreAdd(){const n=$('indo-cre-name').value.trim();if(!n){toast('이름을 입력하세요');return;}await sb.from('indo_creators').insert({name:n,platform:$('indo-cre-plat').value.trim()||null,handle:$('indo-cre-handle').value.trim()||null,contact:$('indo-cre-contact').value.trim()||null,note:$('indo-cre-note').value.trim()||null,status:'접촉'});render();}
 async function indoCreSave(id,f,v){await sb.from('indo_creators').update({[f]:v}).eq('id',id);}
-async function indoCreDel(id){await sb.from('indo_creators').delete().eq('id',id);render();}
+async function indoCreDel(id){if(!confirm('삭제할까요?'))return;await sb.from('indo_creators').delete().eq('id',id);render();}
 async function indoLinkAdd(){const t=$('indo-lk-title').value.trim();let u=$('indo-lk-url').value.trim();if(!t&&!u){toast('제목 또는 URL을 입력하세요');return;}if(u&&!/^https?:\/\//.test(u))u='https://'+u;await sb.from('indo_links').insert({title:t||u,url:u||null,category:$('indo-lk-cat').value.trim()||null});render();}
-async function indoLinkDel(id){await sb.from('indo_links').delete().eq('id',id);render();}
+async function indoLinkDel(id){if(!confirm('삭제할까요?'))return;await sb.from('indo_links').delete().eq('id',id);render();}
 async function indoMemberToggle(id,on){const {error}=await sb.from('employees').update({indo_member:on}).eq('id',id);toast(error?'저장 실패: '+error.message:'담당자 설정 저장됨');}
 ;
 async function render(keep){
@@ -1547,7 +1548,7 @@ async function calendarBlock(){
 async function viewCal(){ return await calendarBlock(); }
 function calMove(d){calM+=d;if(calM<0){calM=11;calY--;}if(calM>11){calM=0;calY++;}render();}
 async function addEvent(){const t=$('ev-title').value.trim();if(!t){toast('제목을 입력하세요');return;}const s=$('ev-date').value;const en=$('ev-end')?$('ev-end').value:'';const pd=[...document.querySelectorAll('.ev-pdept:checked')].map(c=>c.value);const pp=[...document.querySelectorAll('.ev-pperson:checked')].map(c=>c.value);await sb.from('events').insert({title:t,event_date:s,end_date:(en&&en>s)?en:null,event_type:$('ev-type').value,event_time:$('ev-time')?$('ev-time').value:null,part_depts:pd.length?pd:null,part_people:pp.length?pp:null,is_private:($('ev-private')&&$('ev-private').checked)||false,created_by:me.id});toast('일정 추가됨');render();}
-async function delEvent(id){await sb.from('events').delete().eq('id',id);render();}
+async function delEvent(id){if(!confirm('삭제할까요?'))return;await sb.from('events').delete().eq('id',id);render();}
 
 /* ---------- 할 일 ---------- */
 const WD=['일','월','화','수','목','금','토'];
@@ -1733,7 +1734,7 @@ async function addTodo(){
   draftSubs=[];
   render();
 }
-async function delTodo(id){await sb.from('todos').delete().eq('id',id);render(true);}
+async function delTodo(id){if(!confirm('삭제할까요?'))return;await sb.from('todos').delete().eq('id',id);render(true);}
 async function openTodoModal(id){
   const {data:t}=await sb.from('todos').select('*').eq('id',id).maybeSingle();
   if(!t)return;
@@ -1776,7 +1777,7 @@ async function saveTodoEdit(id){
   await sb.from('todos').update(upd).eq('id',id);
   closeTodoModal();toast('수정되었습니다');render();
 }
-async function delTodoFromModal(id){await sb.from('todos').delete().eq('id',id);closeTodoModal();toast('삭제되었습니다');render();}
+async function delTodoFromModal(id){if(!confirm('삭제할까요?'))return;await sb.from('todos').delete().eq('id',id);closeTodoModal();toast('삭제되었습니다');render();}
 
 /* ---------- 인사(관리자) ---------- */
 let hrEdit=null;
@@ -1873,7 +1874,7 @@ async function submitMeet(){
   if(error){toast('저장 실패: '+error.message);return;}
   window._meetAudio=null;toast('회의록이 저장되었습니다');meetSel=null;render();
 }
-async function delMeet(id){await sb.from('meetings').delete().eq('id',id);if(meetSel===id)meetSel=null;render();}
+async function delMeet(id){if(!confirm('삭제할까요?'))return;await sb.from('meetings').delete().eq('id',id);if(meetSel===id)meetSel=null;render();}
 async function saveMeet(id){
   const t=$('me-title').value.trim();if(!t){toast('제목을 입력하세요');return;}
   const {error}=await sb.from('meetings').update({title:t,meet_date:$('me-date').value,meet_time:($('me-time')&&$('me-time').value)?$('me-time').value:null,attendees:$('me-att').value,key_points:$('me-key').value,content:$('me-content').value,decisions:$('me-dec').value,action_items:$('me-act').value,notes:$('me-notes').value}).eq('id',id);
@@ -1964,7 +1965,7 @@ async function saveContact(id){
   if(error){toast('오류: '+error.message);return;}
   contactModal=false;contactEdit=null;toast('수정되었습니다');render();
 }
-async function delContact(id){await sb.from('contacts').delete().eq('id',id);if(contactEdit===id){contactEdit=null;contactModal=false;}render();}
+async function delContact(id){if(!confirm('삭제할까요?'))return;await sb.from('contacts').delete().eq('id',id);if(contactEdit===id){contactEdit=null;contactModal=false;}render();}
 function axIcon(a){
   if(a.is_folder)return '📁';
   const ext=((a.file_path||a.file_name||'').split('.').pop()||'').toLowerCase();
@@ -2109,7 +2110,7 @@ async function saveArchive(){
   arcModal=false;arcEdit=null;window._arcParent=null;toast('수정되었습니다');render();
 }
 async function openArchiveFile(path,bucket){bucket=bucket||'archive-files';const isHtml=/\.html?$/i.test(path);const w=isHtml?window.open('','_blank'):null;const {data,error}=await sb.storage.from(bucket).createSignedUrl(path,180);if(error||!data){if(w)w.close();toast('파일을 열 수 없습니다');return;}if(isHtml){try{const res=await fetch(data.signedUrl);const html=await res.text();const blob=new Blob([html],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);if(w){w.location.href=url;}else{window.open(url,'_blank');}setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){if(w){w.location.href=data.signedUrl;}else{window.open(data.signedUrl,'_blank');}}return;}window.open(data.signedUrl,'_blank');}
-async function delArchive(id){await sb.from('archives').delete().eq('id',id);render();}
+async function delArchive(id){if(!confirm('삭제할까요?'))return;await sb.from('archives').delete().eq('id',id);render();}
 window._arcDrag=null;
 function arcDragStart(e){const t=e.target.closest('.ax-tile,.ax-row');if(!t)return;window._arcDrag={id:t.getAttribute('data-aid')};try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',window._arcDrag.id);}catch(_){}}
 function arcDragOver(e){const d=window._arcDrag;if(!d)return;const t=e.target.closest('.ax-tile,.ax-row');if(!t)return;if(t.getAttribute('data-folder')==='1'&&t.getAttribute('data-aid')!==d.id){e.preventDefault();e.stopPropagation();t.classList.add('ax-drop');}}
@@ -2167,6 +2168,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='td-in
 sb.auth.getSession().then(({data})=>{if(data.session){gtokBootstrap();afterLogin(data.session.user);}});
 sb.auth.onAuthStateChange((ev,session)=>{});
 </script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+<script>(function(){try{var mo=new MutationObserver(function(){document.querySelectorAll('[onclick]:not([data-a11y])').forEach(function(el){el.setAttribute('data-a11y','1');var t=el.tagName.toLowerCase();if(t==='a'||t==='button'||t==='input'||t==='select'||t==='textarea')return;if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');if(!el.getAttribute('role'))el.setAttribute('role','button');});});mo.observe(document.body,{childList:true,subtree:true});document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;var el=e.target;if(!el||!el.hasAttribute||!el.hasAttribute('onclick'))return;var t=el.tagName.toLowerCase();if(t==='a'||t==='button'||t==='input'||t==='textarea'||t==='select')return;e.preventDefault();el.click();});}catch(_){}})();</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(reg){reg.addEventListener('updatefound',function(){var nw=reg.installing;if(!nw)return;nw.addEventListener('statechange',function(){if(nw.state==='installed'&&navigator.serviceWorker.controller&&typeof toast==='function')toast('새 버전이 있습니다 — 새로고침(Ctrl+Shift+R)');});});}).catch(function(){});});}</script>
 </body>
 </html>
